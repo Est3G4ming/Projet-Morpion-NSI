@@ -50,6 +50,7 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 // 1. RENDU : renderer, scène, lumières
 // =====================================================================
 const canvas = $('gl');
+if (!canvas) throw new Error("canvas #gl introuvable (page HTML ancienne ?)");
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
