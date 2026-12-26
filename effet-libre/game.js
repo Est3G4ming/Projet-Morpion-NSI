@@ -44,6 +44,7 @@ const SHOTS = 3;
 
 // Réglage de la vitesse : 1 = le ballon va à la vitesse réelle du doigt sur le terrain.
 const SPEED_FACTOR = 1.0;
+const DRAG = 0.16;                // décroissance de la vitesse du ballon (1/s)
 const MIN_SPEED = 5;              // m/s
 const MAX_SPEED = 120;            // m/s
 
@@ -281,6 +282,10 @@ for (const sp of ambientSpots) {
   f.root.position.set(sp.x, 0, sp.z);
   f.root.rotation.y = sp.yaw;
   f.base = { x: sp.x, z: sp.z, yaw: sp.yaw };
+  f.cur = { x: sp.x, z: sp.z };
+  f.prevPos = { x: sp.x, z: sp.z };
+  f.runner = sp.z < 20 && sp.z > 15 || sp.z > 30;   // les attaquants qui montent dans la surface
+  f.runTo = { x: sp.x * 0.45, z: 12 + (sp.x > 0 ? 1.5 : 0) };
   scene.add(f.root);
   ambient.push(f);
 }
@@ -549,7 +554,7 @@ const S = {
 function newBall() {
   return {
     x: SPOT.x, z: SPOT.z, h: BR,
-    guide: null, idx: 0, s: 0, speed: 0, t: -0.12,   // t < 0 : pied pas encore au contact
+    guide: null, idx: 0, s: 0, v: 0, speed: 0, t: -0.12,   // t < 0 : pied pas encore au contact
     A: 0.5, B: 0.5,                                 // paramètres de hauteur (voir heightAt)
     cross: null,                                    // point de passage prédit sur la ligne
     result: null, resultT: 0, done: false,
@@ -626,12 +631,15 @@ function lobParams(L) {
 
 // Point de passage sur la ligne de but, calculé dès le tir (pour le gardien)
 function predictCross(g, shot) {
+  // Même intégration que le tir réel (vitesse qui décroît), pour que le gardien anticipe juste
   const hint = { idx: 0 };
-  for (let s = 0; s < g.len + 60; s += 0.05) {
+  let s = 0, v = shot.speed, t = shot.delay;
+  const dt = 0.005;
+  while (s < g.len + 60) {
     const p = guideAt(g, s, hint);
-    if (p.z <= GOAL_Z) {
-      return { x: p.x, h: heightAt(p.z, shot), t: shot.delay + s / shot.speed };
-    }
+    if (p.z <= GOAL_Z) return { x: p.x, h: heightAt(p.z, shot), t };
+    s += v * dt; t += dt;
+    v *= Math.exp(-DRAG * dt);
   }
   return null;
 }
@@ -669,6 +677,7 @@ function launch() {
   b.guide = g;
   b.idx = 0; b.s = 0; b.t = -0.12;
   b.speed = speed;
+  b.v = speed;
   const lp = lobParams(L);
   b.A = lp.A; b.B = lp.B;
   b.lob = L;
@@ -727,7 +736,8 @@ function updateBall(dt) {
   if (b.t < 0) { kickerLegs(b.t); return; }
 
   if (b.result === null) {
-    b.s = b.speed * b.t;
+    b.s += b.v * dt;
+    b.v *= Math.exp(-DRAG * dt);
     const prevZ = b.z;
     const hint = { idx: b.idx };
     const p = guideAt(b.guide, b.s, hint);
@@ -898,13 +908,31 @@ function animateFigures(dt) {
     });
     f.root.position.set(p.x, f.root.position.y, p.z);
   });
-  // Ambiance : légère respiration, coéquipiers qui célèbrent après un but
+  // Ambiance : les attaquants montent dans la surface après le tir, les autres restent en place
+  const running = S.phase === 'flight' && S.ball.t > 0;
   ambient.forEach((f, i) => {
     const celebrating = S.celebrate > 0 && i < 2;
+    if (running && f.runner) {
+      f.cur.x += (f.runTo.x - f.cur.x) * Math.min(1, dt * 1.6);
+      f.cur.z += (f.runTo.z - f.cur.z) * Math.min(1, dt * 1.6);
+    }
+    const moveX = f.cur.x - f.prevPos.x, moveZ = f.cur.z - f.prevPos.z;
+    const speed = Math.hypot(moveX, moveZ) / Math.max(dt, 1e-3);
+    f.prevPos = { x: f.cur.x, z: f.cur.z };
+    const amp = clamp(speed / 5, 0, 1);        // amplitude de la foulée selon la vitesse
+    const ph = t * 9 + i;
+    const stride = amp * 0.7;
     pose(f, {
-      legs: [{ hip: 0.03 * Math.sin(t + i), knee: 0.08 }, { hip: -0.03 * Math.sin(t + i), knee: 0.08 }],
-      arms: celebrating ? [POSE_UP.arms[0], POSE_UP.arms[1]] : [{ fwd: 0.1, out: 0.25 }, { fwd: 0.1, out: 0.25 }],
-      yaw: f.base.yaw, x: f.base.x, z: f.base.z, y: 0.01 * Math.sin(t * 2 + i),
+      legs: [
+        { hip: stride * Math.sin(ph), knee: 0.08 + amp * 0.9 * Math.max(0, -Math.sin(ph)) },
+        { hip: -stride * Math.sin(ph), knee: 0.08 + amp * 0.9 * Math.max(0, Math.sin(ph)) },
+      ],
+      arms: celebrating ? [POSE_UP.arms[0], POSE_UP.arms[1]] : [
+        { fwd: -stride * 0.6 * Math.sin(ph), out: 0.25 },
+        { fwd: stride * 0.6 * Math.sin(ph), out: 0.25 },
+      ],
+      yaw: running && f.runner ? Math.atan2(f.runTo.x - f.cur.x, -(f.runTo.z - f.cur.z)) : f.base.yaw,
+      x: f.cur.x, z: f.cur.z, y: 0.01 * Math.sin(t * 2 + i),
     });
   });
 }
@@ -1175,8 +1203,16 @@ function startMatch() {
   startLevel(0);
 }
 
+function resetAmbient() {
+  for (const f of ambient) {
+    f.cur = { x: f.base.x, z: f.base.z };
+    f.prevPos = { x: f.base.x, z: f.base.z };
+  }
+}
+
 function startLevel(i) {
   S.gen++;
+  resetAmbient();
   S.levelIdx = i;
   S.shots = SHOTS;
   S.keeper = newKeeper();
