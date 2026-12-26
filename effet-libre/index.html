@@ -6,11 +6,27 @@
   <meta name="theme-color" content="#0d1b14">
   <title>Effet Libre — prototype 3D</title>
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Affiche toute erreur de démarrage à l'écran (au lieu d'un fond vide).
+    function bootError(msg) {
+      var b = document.getElementById('boot');
+      if (!b) return;
+      b.hidden = false;
+      b.classList.add('err');
+      document.getElementById('bootMsg').textContent =
+        'Le jeu n\'a pas pu démarrer : ' + msg +
+        '. Vérifiez que WebGL est activé dans votre navigateur (accélération matérielle), ' +
+        'puis rechargez la page.';
+    }
+    window.addEventListener('error', function (e) { bootError(e.message || 'erreur inconnue'); });
+    window.addEventListener('unhandledrejection', function (e) { bootError(String(e.reason)); });
+  </script>
   <script type="importmap">
   { "imports": { "three": "./vendor/three.module.js" } }
   </script>
 </head>
 <body>
+  <div id="boot"><b>Effet Libre</b><span id="bootMsg">Chargement du jeu…</span></div>
   <canvas id="gl"></canvas>
   <canvas id="fx"></canvas>
 

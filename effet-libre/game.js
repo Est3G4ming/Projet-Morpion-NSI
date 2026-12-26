@@ -50,7 +50,12 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 // 1. RENDU : renderer, scène, lumières
 // =====================================================================
 const canvas = $('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (err) {
+  throw new Error('WebGL indisponible (' + (err && err.message ? err.message : err) + ')');
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1211,6 +1216,8 @@ camera.position.copy(AIM_POS);
 camera.lookAt(AIM_LOOK);
 updateHud();
 showMenu();
+const bootEl = $('boot');
+if (bootEl) bootEl.hidden = true;
 
 let last = performance.now();
 function frame(now) {
