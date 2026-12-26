@@ -1,28 +1,36 @@
-# Effet Libre — prototype
+# Effet Libre — prototype 3D
 
-Prototype d'un jeu mobile de coup franc : tracez la trajectoire du ballon d'un seul geste,
-puis glissez pendant la course pour lui donner un effet.
+Prototype 3D d'un jeu mobile de coup franc : tracez la trajectoire du ballon d'un seul geste
+sur le terrain, glissez pendant la course pour donner un effet, ou activez le **lob** pour passer
+au-dessus du mur.
 
-Jeu original (nom, personnages, niveaux, graphismes et sons synthétisés) inspiré du genre
-« tir au doigt » ; aucun élément du jeu existant n'est repris.
+Jeu original : nom, personnages, niveaux, modèles 3D et sons (synthétisés) créés pour ce projet.
+Aucun élément d'un jeu existant n'est repris.
+
+Moteur : [Three.js](https://threejs.org) r169, fichier local dans `vendor/` (licence MIT, voir `vendor/THREE-LICENSE.txt`).
 
 ## Lancer le prototype
+
+Le jeu utilise des modules ES : il faut un serveur HTTP (l'ouverture directe du fichier ne suffit pas).
 
 ```bash
 cd effet-libre
 python3 -m http.server 8000 --bind 0.0.0.0
-# puis ouvrir http://localhost:8000 (ou depuis un téléphone sur le même réseau)
+# puis ouvrir http://localhost:8000 (ou l'adresse IP de la machine depuis un téléphone)
 ```
 
 ## Règles
 
-- **Tir** : glissez depuis le ballon. Le tracé devient la trajectoire. Un geste rapide = tir puissant.
-- **Effet** : pendant la course (1,3 s), glissez à gauche ou à droite pour faire dévier le ballon.
-  La traînée devient orange (à droite) ou cyan (à gauche).
-- **Niveaux** : 5 coups francs de difficulté croissante (mur, gardien vif, mur mouvant, lucarne).
+- **Tir** : glissez depuis le ballon. Le tracé est projeté sur le terrain et devient la trajectoire.
+  Un geste rapide donne un tir plus puissant.
+- **Effet** : pendant la course (1,3 s), glissez à gauche ou à droite. La traînée devient orange
+  (à droite) ou cyan (à gauche), et le ballon dévie.
+- **Lob** : bouton en bas à droite. Le ballon monte très haut : il passe au-dessus du mur,
+  mais retombe moins vite et peut être arrêté si le gardien est proche.
+- **5 niveaux** : coup franc, mur, gardien vif, mur mouvant, lucarne.
 - **3 tirs par niveau**. Un but valide le niveau.
 
-## Politique publicitaire (décision de conception)
+## Politique publicitaire
 
 | Situation | Publicité ? |
 |---|---|
@@ -30,12 +38,19 @@ python3 -m http.server 8000 --bind 0.0.0.0
 | Recommencer le match (même après de nombreux essais) | Non, gratuit |
 | Recommencer le niveau pendant le match | Oui : une courte publicité (`Ads.showRewarded()`) |
 
-Le seul point d'entrée publicitaire est `Ads.showRewarded()` dans `game.js`, appelé uniquement
-depuis le bouton « Recommencer le niveau ». Actuellement c'est une simulation (compte à rebours de 5 s) :
-il faudra la remplacer par un vrai SDK (AdMob, Google Ad Manager, etc.) pour la version publiée.
+`Ads.showRewarded()` (dans `game.js`) est la seule entrée publicitaire. C'est une simulation
+(compte à rebours de 5 s) à remplacer par un vrai SDK (AdMob, Google Ad Manager…) pour une version publiée.
 
 ## Fichiers
 
-- `index.html` : structure et interface (HUD, menus, publicité factice)
-- `style.css` : styles
-- `game.js` : physique du ballon, gardien, défenseurs, rendu canvas, sons, logique de niveaux
+- `index.html` : page, carte d'import Three.js, interface (HUD, menus, publicité factice)
+- `style.css` : styles de l'interface
+- `game.js` : scène 3D (terrain, buts avec filet, tribunes, projecteurs, joueurs et gardien modélisés),
+  physique du ballon (trajectoire, effet, lob), IA du gardien, niveaux, sons
+- `vendor/three.module.js` : bibliothèque Three.js
+
+## Limites actuelles
+
+- Modèles de joueurs en primitives (capsules, sphères) : pas encore d'animation de course.
+- Physique simplifiée (pas de frottement réaliste du gazon, pas de rebonds complexes sur les poteaux).
+- Équilibrage des niveaux à régler par tests sur téléphone.

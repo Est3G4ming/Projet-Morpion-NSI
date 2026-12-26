@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0d1b14">
-  <title>Effet Libre — prototype</title>
+  <title>Effet Libre — prototype 3D</title>
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
 </head>
 <body>
-  <canvas id="pitch"></canvas>
+  <canvas id="gl"></canvas>
+  <canvas id="fx"></canvas>
 
   <div id="hud" hidden>
     <div class="chip" id="hLevel"></div>
@@ -16,6 +20,7 @@
     <div class="chip" id="hGoals"></div>
   </div>
   <div id="hint" hidden></div>
+  <button id="lobBtn" class="lob" hidden>Lob : non</button>
 
   <div id="overlay" class="overlay" hidden>
     <div class="panel">
@@ -25,7 +30,7 @@
     </div>
   </div>
 
-  <!-- Emplacement publicitaire : utilisé UNIQUEMENT pour « Recommencer le niveau ». -->
+  <!-- Publicité : UNIQUEMENT pour « Recommencer le niveau » pendant un match. -->
   <div id="ad" class="overlay ad" hidden>
     <div class="panel">
       <div class="adTag">Publicité (démo)</div>
@@ -34,6 +39,6 @@
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: radial-gradient(ellipse at center, #1d3a2b 0%, #07120c 75%);
+  background: #0b1420;
   overflow: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: #fff;
@@ -12,15 +12,15 @@ html, body {
   touch-action: none;
 }
 
-body { display: flex; align-items: center; justify-content: center; }
-
-#pitch {
+#gl, #fx {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   display: block;
-  border-radius: 14px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
   touch-action: none;
-  cursor: crosshair;
 }
+#fx { pointer-events: none; }
 
 #hud {
   position: fixed;
@@ -51,11 +51,29 @@ body { display: flex; align-items: center; justify-content: center; }
   text-align: center;
   font-size: 14px;
   font-weight: 600;
-  opacity: .85;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .7);
   pointer-events: none;
   z-index: 2;
 }
+
+.lob {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 50px));
+  z-index: 3;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #10202e;
+  background: #e9eef5;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 14px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+.lob.on { background: linear-gradient(90deg, #ffd23f, #ffb020); }
+.lob[hidden] { display: none; }
 
 .overlay {
   position: fixed;
