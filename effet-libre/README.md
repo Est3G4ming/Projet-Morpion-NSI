@@ -1,34 +1,34 @@
 # Effet Libre — prototype 3D
 
-Prototype 3D d'un jeu mobile de coup franc : tracez la trajectoire du ballon d'un seul geste
-sur le terrain, glissez pendant la course pour donner un effet, ou activez le **lob** pour passer
-au-dessus du mur.
+Prototype de jeu mobile de coup franc, en 3D (Three.js), vue à la troisième personne
+sur le joueur qu'on contrôle.
 
-Jeu original : nom, personnages, niveaux, modèles 3D et sons (synthétisés) créés pour ce projet.
-Aucun élément d'un jeu existant n'est repris.
+Jeu original : personnages, ballon, terrain, niveaux et sons créés pour ce projet.
 
-Moteur : [Three.js](https://threejs.org) r169, fichier local dans `vendor/` (licence MIT, voir `vendor/THREE-LICENSE.txt`).
+Moteur : [Three.js](https://threejs.org) r169, fichier local dans `vendor/` (licence MIT).
 
 ## Lancer le prototype
 
-Le jeu utilise des modules ES : il faut un serveur HTTP (l'ouverture directe du fichier ne suffit pas).
+Le jeu utilise des modules ES : il faut un serveur HTTP.
 
 ```bash
 cd effet-libre
 python3 -m http.server 8000 --bind 0.0.0.0
-# puis ouvrir http://localhost:8000 (ou l'adresse IP de la machine depuis un téléphone)
+# puis ouvrir http://localhost:8000
 ```
 
-## Règles
+## Règles de tir
 
-- **Tir** : glissez depuis le ballon. Le tracé est projeté sur le terrain et devient la trajectoire.
-  Un geste rapide donne un tir plus puissant.
-- **Effet** : pendant la course (1,3 s), glissez à gauche ou à droite. La traînée devient orange
-  (à droite) ou cyan (à gauche), et le ballon dévie.
-- **Lob** : bouton en bas à droite. Le ballon monte très haut : il passe au-dessus du mur,
-  mais retombe moins vite et peut être arrêté si le gardien est proche.
-- **5 niveaux** : coup franc, mur, gardien vif, mur mouvant, lucarne.
-- **3 tirs par niveau**. Un but valide le niveau.
+- **Trajectoire** : glissez depuis le ballon. Le tracé est projeté sur le terrain.
+- **Vitesse** : le ballon part à la vitesse réelle de votre doigt sur le terrain
+  (constante `SPEED_FACTOR`, réglable). Un geste rapide envoie le ballon très vite.
+- **Effet** : la courbe du tracé donne l'effet. Le ballon peut partir à droite puis revenir à gauche.
+- **Tir en l'air** : terminez le geste par un coup de poignet vers le haut de l'écran.
+  Le ballon monte et peut passer au-dessus du mur (la hauteur dépend de la force du coup de poignet).
+- **Gardien** : il anticipe le point de passage prévu sur la ligne, avec un temps de réaction
+  et une marge d'erreur. Il peut plonger ou sauter pour un tir en l'air.
+- **Mur** : les défenseurs bloquent les tirs bas. Un tir en l'air passe au-dessus.
+- **3 tirs par niveau**. Un but valide le niveau. 5 niveaux.
 
 ## Politique publicitaire
 
@@ -38,19 +38,24 @@ python3 -m http.server 8000 --bind 0.0.0.0
 | Recommencer le match (même après de nombreux essais) | Non, gratuit |
 | Recommencer le niveau pendant le match | Oui : une courte publicité (`Ads.showRewarded()`) |
 
-`Ads.showRewarded()` (dans `game.js`) est la seule entrée publicitaire. C'est une simulation
-(compte à rebours de 5 s) à remplacer par un vrai SDK (AdMob, Google Ad Manager…) pour une version publiée.
+Simulation à remplacer par un vrai SDK publicitaire pour une version publiée.
+
+## Réalisme (état actuel)
+
+- Terrain aux dimensions réglementaires (105 x 68 m), surfaces, petite surface, rond central, corners.
+- Ballon à pentagones noirs (géométrie sphérique, pas une image plaquée).
+- Buts de 7,32 x 2,44 m, poteaux de 12 cm, filet à mailles de 15 cm.
+- Stade fermé : gradins en anneaux pleins, mur extérieur et toit, sans trou sur le ciel.
+- Joueurs articulés (bassin, genoux, coudes) avec poses : attente, frappe, saut, plongeon.
+- Vue à la troisième personne derrière le tireur.
+
+Limites connues : les visages et les maillots sont simples, il n'y a pas encore de course animée
+des joueurs d'ambiance, et les réglages (vitesse, réaction du gardien, hauteur du lob)
+sont à valider sur téléphone.
 
 ## Fichiers
 
-- `index.html` : page, carte d'import Three.js, interface (HUD, menus, publicité factice)
-- `style.css` : styles de l'interface
-- `game.js` : scène 3D (terrain, buts avec filet, tribunes, projecteurs, joueurs et gardien modélisés),
-  physique du ballon (trajectoire, effet, lob), IA du gardien, niveaux, sons
+- `index.html` : page, carte d'import Three.js, interface
+- `style.css` : styles
+- `game.js` : terrain, stade, joueurs articulés, physique du tir, gardien, mur, caméra, sons
 - `vendor/three.module.js` : bibliothèque Three.js
-
-## Limites actuelles
-
-- Modèles de joueurs en primitives (capsules, sphères) : pas encore d'animation de course.
-- Physique simplifiée (pas de frottement réaliste du gazon, pas de rebonds complexes sur les poteaux).
-- Équilibrage des niveaux à régler par tests sur téléphone.
