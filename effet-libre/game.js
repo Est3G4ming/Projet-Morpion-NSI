@@ -114,10 +114,105 @@ outside.rotation.x = -Math.PI / 2;
 outside.receiveShadow = true;
 scene.add(outside);
 
+const grassU = { uTime: { value: 0 } };
 buildGoal(GOAL_Z);
 buildStadium();
 buildBoards();
 buildFloodlights();
+buildGrass();
+
+// =====================================================================
+// 2b. GAZON : sol procédural (pas de limite de résolution) + brins 3D près de la caméra
+// =====================================================================
+const GRASS_GLSL_COMMON = `
+  float gHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float gNoise(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = gHash(i), b = gHash(i + vec2(1.0, 0.0));
+    float c = gHash(i + vec2(0.0, 1.0)), d = gHash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float gFbm(vec2 p){
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * gNoise(p); p *= 2.03; a *= 0.5; }
+    return v;
+  }
+`;
+
+function buildGrass() {
+  // 1) Terrain : couleur de gazon à plusieurs échelles (taches, touffes, brins), antialiasé.
+  pitchMat.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec2 vGrassXZ;\n' + sh.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n  vGrassXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'varying vec2 vGrassXZ;\n' + GRASS_GLSL_COMMON + sh.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float patch = gFbm(vGrassXZ * 0.35);
+      float tuft  = gNoise(vGrassXZ * 9.0);
+      float blade = gNoise(vGrassXZ * 60.0);
+      float fine  = gNoise(vGrassXZ * 240.0);
+      // Fondu anti-aliasing : les détails trop petits pour l'écran ne scintillent pas
+      float px = length(fwidth(vGrassXZ)) * 240.0;
+      float fineFade = 1.0 - smoothstep(0.25, 0.9, px);
+      vec3 hueA = vec3(0.20, 0.42, 0.13), hueB = vec3(0.30, 0.52, 0.18);
+      vec3 base = mix(hueA, hueB, patch);
+      float detail = 0.82 + 0.14 * tuft + 0.08 * blade + 0.06 * (fine - 0.5) * fineFade;
+      diffuseColor.rgb *= base * detail / max(0.001, dot(base, vec3(0.333)));
+      diffuseColor.rgb *= mix(vec3(0.9), vec3(1.0), patch);`);
+  };
+  pitchMat.roughness = 0.85;
+
+  // 2) Brins 3D : lamelles effilées, plus denses près du tireur, animées par le vent.
+  const BLADES = 26000;
+  const bladeGeo = new THREE.BufferGeometry();
+  const segs = 3;
+  const verts = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const w = 0.0016 * (1 - t * 0.9);      // largeur effilée (1,6 mm à la base)
+    verts.push(-w, t * 0.05, 0, w, t * 0.05, 0);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  bladeGeo.setIndex(idx);
+  const bladeMat = new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide });
+  bladeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = grassU.uTime;
+    sh.vertexShader = 'uniform float uTime;\nvarying float vBlade;\n' + GRASS_GLSL_COMMON + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vBlade = position.y / 0.05;
+      float wx = instanceMatrix[3].x, wz = instanceMatrix[3].z;
+      float gust = gFbm(vec2(wx, wz) * 0.15 + uTime * 0.35);
+      float sway = (gust - 0.4) * 0.5 + 0.12 * sin(uTime * 2.3 + wx * 1.7 + wz * 1.3);
+      transformed.x += vBlade * vBlade * sway * 0.03;
+      transformed.z += vBlade * vBlade * sway * 0.012;`);
+    sh.fragmentShader = 'varying float vBlade;\n' + sh.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      diffuseColor.rgb *= mix(vec3(0.10, 0.26, 0.07), vec3(0.42, 0.74, 0.22), vBlade);`);
+  };
+  const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADES);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler();
+  for (let i = 0; i < BLADES; i++) {
+    // Densité plus forte dans la zone de jeu autour du tireur
+    const x = rand(-14, 14), z = rand(-2, 30);
+    e.set(rand(-0.35, 0.35), rand(0, Math.PI * 2), rand(-0.35, 0.35));
+    q.setFromEuler(e);
+    const h = rand(0.7, 1.35);
+    sc.set(rand(0.8, 1.2), h, 1);
+    m.compose(new THREE.Vector3(x, 0, z), q, sc);
+    blades.setMatrixAt(i, m);
+  }
+  blades.instanceMatrix.needsUpdate = true;
+  blades.frustumCulled = false;
+  scene.add(blades);
+}
 
 // =====================================================================
 // 3. BALLON (vrai motif : pentagones noirs sur fond blanc)
@@ -1406,9 +1501,23 @@ const bootEl = $('boot');
 if (bootEl) bootEl.hidden = true;
 
 let last = performance.now();
+// Régulation de qualité : si l'appareil descend sous ~50 FPS, on baisse la résolution du rendu.
+let emaDt = 1 / 60, slowFor = 0, pixelScale = 1;
+function adaptQuality(dt) {
+  emaDt += (dt - emaDt) * 0.05;
+  slowFor = emaDt > 1 / 50 ? slowFor + dt : Math.max(0, slowFor - dt);
+  if (slowFor > 2 && pixelScale > 0.6) {
+    slowFor = 0;
+    pixelScale = Math.max(0.6, pixelScale - 0.2);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2) * pixelScale);
+    resize();
+  }
+}
 function frame(now) {
   const dt = Math.min(1 / 30, (now - last) / 1000);
   last = now;
+  grassU.uTime.value = S.time;
+  adaptQuality(dt);
   update(dt);
   renderer.render(scene, camera);
   drawOverlay();
