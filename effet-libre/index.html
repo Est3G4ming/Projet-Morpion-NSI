@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b14">
+  <title>Effet Libre — prototype</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="pitch"></canvas>
+
+  <div id="hud" hidden>
+    <div class="chip" id="hLevel"></div>
+    <div class="chip" id="hShots"></div>
+    <div class="chip" id="hGoals"></div>
+  </div>
+  <div id="hint" hidden></div>
+
+  <div id="overlay" class="overlay" hidden>
+    <div class="panel">
+      <h1 id="oTitle"></h1>
+      <p id="oText"></p>
+      <div id="oBtns" class="btns"></div>
+    </div>
+  </div>
+
+  <!-- Emplacement publicitaire : utilisé UNIQUEMENT pour « Recommencer le niveau ». -->
+  <div id="ad" class="overlay ad" hidden>
+    <div class="panel">
+      <div class="adTag">Publicité (démo)</div>
+      <p>Votre niveau reprend dans un instant.</p>
+      <button id="adBtn" disabled>Continuer</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
